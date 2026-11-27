@@ -62,6 +62,15 @@ if(DSCPP_BUILD_CHECKS)
 #include "forest.h"
 #include "huffman_tree.h"
 
+#include "array.h"
+#include "symmetric_matrix.h"
+#include "triangular_matrix.h"
+#include "diagonal_matrix.h"
+#include "triple_sparse_matrix.h"
+#include "row_logical_sparse_matrix.h"
+#include "row_linked_sparse_matrix.h"
+#include "cross_list_sparse_matrix.h"
+
 // Return a failure code even in Release builds.
 int main() {
     using namespace dscpp;
@@ -119,6 +128,23 @@ int main() {
     const long long weights[] = {7, 5, 2, 4};
     long long wpl = 0;
     if (!m22.CreateHuffmanTree(weights, 4) || !m22.WPL(wpl) || wpl != 35) return 24;
+    Array<int> a;
+    if (!a.InitArray({2, 3}) || !a.Assign(42, {1, 2}) || !a.Value(value, {1, 2}) || value != 42) return 25;
+    SymmetricMatrix<int> sym;
+    if (!sym.InitMatrix(3) || !sym.Assign(2, 0, 42) || !sym.Value(0, 2, value) || value != 42) return 26;
+    TriangularMatrix<int> tri;
+    if (!tri.InitMatrix(3, false, 7) || !tri.Value(2, 0, value) || value != 7) return 27;
+    DiagonalMatrix<int> diag;
+    if (!diag.InitMatrix(3, 1) || diag.StorageSize() != 7 || !diag.Assign(1, 2, 42) || !diag.Value(1, 2, value) || value != 42) return 28;
+    const Triple<int> entries[] = {{1, 2, 7}, {2, 1, 3}};
+    TSMatrix<int> s29, t29;
+    if (!s29.CreateSMatrix(2, 3, entries, 2) || !t29.TransposeSMatrix(s29) || !t29.Value(2, 1, value) || value != 7) return 29;
+    RLSMatrix<int> s30, t30;
+    if (!s30.CreateSMatrix(2, 3, entries, 2) || !t30.TransposeSMatrix(s30) || !t30.Value(2, 1, value) || value != 7) return 30;
+    RowLinkedMatrix<int> s31, t31;
+    if (!s31.CreateSMatrix(2, 3, entries, 2) || !t31.TransposeSMatrix(s31) || !t31.Value(2, 1, value) || value != 7) return 31;
+    CrossList<int> s32, t32;
+    if (!s32.CreateSMatrix(2, 3, entries, 2) || !t32.TransposeSMatrix(s32) || !t32.Value(2, 1, value) || value != 7) return 32;
     return 0;
 }
 ]=])
