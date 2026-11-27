@@ -1,0 +1,256 @@
+// SPDX-FileCopyrightText: 2026 Eidric
+// SPDX-License-Identifier: AGPL-3.0-only
+
+#ifndef DSCPP_PARENT_TREE_H_IMPL
+#define DSCPP_PARENT_TREE_H_IMPL
+
+#include "../include/parent_tree.h"
+
+namespace dscpp {
+
+// 检查结点 / Validate node. Time: O(1).
+template <typename T>
+bool PTree<T>::Valid(int e) const noexcept {
+    return e >= 0 && e < 100 && tree -> nodes[e].used;
+}
+
+// 追加孩子 / Append child. Time: O(C).
+template <typename T>
+void PTree<T>::Attach(int p, int c) {
+    tree -> nodes[c].parent = p;
+}
+
+// 获取第 i 个孩子 / Get ith child. Time: O(C).
+template <typename T>
+int PTree<T>::ChildAt(int e, int i) const noexcept {
+    if (!Valid(e) || i < 1) return -1;
+    for (int j = 0; j < 100; j ++) {
+        if (Valid(j) && tree -> nodes[j].parent == e && --i == 0) return j;
+    }
+    return -1;
+}
+
+// 分配新结点 / Allocate node. Time: O(C).
+template <typename T>
+int PTree<T>::Allocate(int parent, const T& value) {
+    if (tree -> n == 100) return -1;
+    int i = tree -> n;
+    tree -> nodes[i].data = value;
+    tree -> nodes[i].used = true;
+    tree -> n ++;
+    if (parent == -1) tree -> root = i;
+    else Attach(parent, i);
+    return i;
+}
+
+// 递归创建子树 / Build a subtree. Time: O(nC).
+template <typename T>
+bool PTree<T>::Build(const T* values, const int* parents, int n, int e, int p) {
+    int i = Allocate(p, values[e]);
+    if (i == -1) return false;
+    for (int j = 0; j < n; j ++) {
+        if (parents[j] == e && !Build(values, parents, n, j, i)) return false;
+    }
+    return true;
+}
+
+// 复制子树并执行插入或删除 / Clone with optional insertion or deletion. Time: O(nC).
+template <typename T>
+bool PTree<T>::Clone(const PTree& source, int e, int p, int target, int pos, const PTree* extra) {
+    int k = Allocate(p, source.tree -> nodes[e].data);
+    if (k == -1) return false;
+    int i = 1;
+    for (;; i ++) {
+        if (e == target && i == pos && extra && !Clone(*extra, extra -> Root(), k)) return false;
+        int child = source.ChildAt(e, i);
+        if (child == -1) break;
+        if (e == target && i == pos && !extra) continue;
+        if (!Clone(source, child, k, target, pos, extra)) return false;
+    }
+    return true;
+}
+
+// 求深度 / Compute depth. Time: O(nC).
+template <typename T>
+int PTree<T>::Depth(int e) const {
+    if (!Valid(e)) return 0;
+    int depth = 0;
+    for (int i = 1, c; (c = ChildAt(e, i)) != -1; i ++) {
+        int d = Depth(c);
+        if (d > depth) depth = d;
+    }
+    return depth + 1;
+}
+
+// 递归遍历 / Recursive traversal. Time: O(nC).
+template <typename T>
+bool PTree<T>::Walk(int e, bool (*visit)(const T&), bool post) const {
+    if (!Valid(e)) return true;
+    if (!post && !visit(tree -> nodes[e].data)) return false;
+    for (int i = 1, c; (c = ChildAt(e, i)) != -1; i ++) {
+        if (!Walk(c, visit, post)) return false;
+    }
+    return !post || visit(tree -> nodes[e].data);
+}
+
+// 创建空树 / Create empty tree. Time: O(C).
+template <typename T>
+PTree<T>::PTree() {
+
+}
+
+// 初始化 / Initialize tree. Time: O(C).
+template <typename T>
+void PTree<T>::InitTree() {
+    ClearTree();
+}
+
+// 清空树 / Clear tree. Time: O(C).
+template <typename T>
+void PTree<T>::ClearTree() {
+    tree = std::make_unique<PTreeData<T>>();
+}
+
+// 销毁树 / Destroy tree. Time: O(C).
+template <typename T>
+void PTree<T>::DestroyTree() {
+    ClearTree();
+}
+
+// 判空 / Check empty. Time: O(1).
+template <typename T>
+bool PTree<T>::TreeEmpty() const noexcept {
+    return tree -> root == -1;
+}
+
+// 求根 / Get root. Time: O(1).
+template <typename T>
+int PTree<T>::Root() const noexcept {
+    return tree -> root;
+}
+
+// 取值 / Read value. Time: O(1).
+template <typename T>
+bool PTree<T>::Value(int e, T& value) const {
+    if (!Valid(e)) return false;
+    value = tree -> nodes[e].data;
+    return true;
+}
+
+// 赋值 / Assign value. Time: O(1).
+template <typename T>
+bool PTree<T>::Assign(int e, const T& value) {
+    if (!Valid(e)) return false;
+    tree -> nodes[e].data = value;
+    return true;
+}
+
+// 求双亲 / Get parent. Time: O(1).
+template <typename T>
+int PTree<T>::Parent(int e) const noexcept {
+    if (!Valid(e)) return -1;
+    return tree -> nodes[e].parent;
+}
+
+// 最左孩子 / Get leftmost child. Time: O(C).
+template <typename T>
+int PTree<T>::LeftChild(int e) const noexcept {
+    return ChildAt(e, 1);
+}
+
+// 右兄弟 / Get right sibling. Time: O(nC).
+template <typename T>
+int PTree<T>::RightSibling(int e) const noexcept {
+    int p = Parent(e);
+    if (p == -1) return -1;
+    for (int i = 1, c; (c = ChildAt(p, i)) != -1; i ++) {
+        if (c == e) return ChildAt(p, i + 1);
+    }
+    return -1;
+}
+
+// 求深度 / Get depth. Time: O(nC).
+template <typename T>
+int PTree<T>::TreeDepth() const {
+    return Depth(Root());
+}
+
+// 由双亲定义建树 / Build from parent definition. Time: O(nC).
+template <typename T>
+bool PTree<T>::CreateTree(const T* values, const int* parents, int n) {
+    if (n < 0 || n > 100 || (n && (!values || !parents))) return false;
+    PTree result;
+    if (n == 0) { tree.swap(result.tree); return true; }
+    int root = -1;
+    for (int i = 0; i < n; i ++) {
+        if (parents[i] == -1) { if (root != -1) return false; root = i; }
+        else if (parents[i] < 0 || parents[i] >= n || parents[i] == i) return false;
+    }
+    if (root == -1) return false;
+    for (int i = 0; i < n; i ++) {
+        int k = i, steps = 0;
+        while (k != -1 && steps < n) { k = parents[k]; steps ++; }
+        if (k != -1) return false;
+    }
+    if (!result.Build(values, parents, n, root, -1)) return false;
+    tree.swap(result.tree);
+    return true;
+}
+
+// 插入第 i 棵子树 / Insert ith subtree. Time: O(nC).
+template <typename T>
+bool PTree<T>::InsertChild(int p, int i, const PTree& c) {
+    if (!Valid(p) || i < 1 || c.TreeEmpty() || tree -> n + c.tree -> n > 100) return false;
+    if (i > 1 && ChildAt(p, i - 1) == -1) return false;
+    PTree result;
+    if (!result.Clone(*this, Root(), -1, p, i, &c)) return false;
+    tree.swap(result.tree);
+    return true;
+}
+
+// 删除第 i 棵子树 / Delete ith subtree. Time: O(nC).
+template <typename T>
+bool PTree<T>::DeleteChild(int p, int i) {
+    if (ChildAt(p, i) == -1) return false;
+    PTree result;
+    if (!result.Clone(*this, Root(), -1, p, i)) return false;
+    tree.swap(result.tree);
+    return true;
+}
+
+// 先根遍历 / Preorder traversal. Time: O(nC).
+template <typename T>
+bool PTree<T>::PreOrderTraverse(bool (*visit)(const T&)) const {
+    return visit && Walk(Root(), visit, false);
+}
+
+// 后根遍历 / Postorder traversal. Time: O(nC).
+template <typename T>
+bool PTree<T>::PostOrderTraverse(bool (*visit)(const T&)) const {
+    return visit && Walk(Root(), visit, true);
+}
+
+// 遍历树（先根） / Traverse tree in preorder. Time: O(nC).
+template <typename T>
+bool PTree<T>::TraverseTree(bool (*visit)(const T&)) const {
+    return PreOrderTraverse(visit);
+}
+
+// 层次遍历 / Level-order traversal. Time: O(nC).
+template <typename T>
+bool PTree<T>::LevelOrderTraverse(bool (*visit)(const T&)) const {
+    if (!visit) return false;
+    if (TreeEmpty()) return true;
+    int q[100], front = 0, rear = 0;
+    q[rear ++] = Root();
+    while (front < rear) {
+        int e = q[front ++];
+        if (!visit(tree -> nodes[e].data)) return false;
+        for (int i = 1, c; (c = ChildAt(e, i)) != -1; i ++) q[rear ++] = c;
+    }
+    return true;
+}
+
+}  // namespace dscpp
+
+#endif  // DSCPP_PARENT_TREE_H_IMPL
